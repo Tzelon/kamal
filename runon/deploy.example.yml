@@ -1,0 +1,19 @@
+# Example runon configuration file
+# Based on Kamal's structure but simplified
+
+service: my-app
+image: my-app-image
+
+# SSH configuration
+ssh:
+  user: deploy
+
+# Servers to deploy to
+servers:
+  - 192.168.1.10
+  - 192.168.1.11
+
+# Environment variables
+env:
+  DATABASE_URL: postgresql://localhost/myapp
+  RAILS_ENV: production
