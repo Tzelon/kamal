@@ -6,7 +6,7 @@ Inspired by Kamal, built incrementally as a learning experiment.
 
 ## Status
 
-🎉 **Phase 2 Complete!**
+🎉 **Phase 2 Complete!** (Refactored to follow Kamal's architecture)
 
 ### Phase 1 - Foundation
 - [x] Config file parsing (YAML)
@@ -22,6 +22,12 @@ Inspired by Kamal, built incrementally as a learning experiment.
 - [x] `status` command
 - [x] Health check support
 - [x] Rollback on deployment failure
+
+### Architecture Refactor (Kamal-style)
+- [x] Pure command builders (commands return arrays, don't execute)
+- [x] Commander class for multi-host orchestration
+- [x] Separate CLI modules per domain
+- [x] Base command class with docker() helper
 
 ## Quick Start
 
@@ -133,14 +139,34 @@ env:
 
 ## Architecture
 
+Following Kamal's architecture pattern:
+
 ```
 src/
-├── config/       # Configuration parsing and validation
-├── deploy/       # Deployment orchestration
-├── docker/       # Docker command builders and executor
-├── ssh/          # SSH client and remote execution
-└── index.ts      # CLI entry point
+├── cli/              # CLI command handlers (like Kamal's lib/kamal/cli/)
+│   ├── main.ts       # Main entry point with yargs setup
+│   ├── base.ts       # Base CLI class
+│   └── app.ts        # App commands (deploy, stop, status)
+├── commands/         # Pure command builders (like Kamal's lib/kamal/commands/)
+│   ├── base.ts       # Base class with docker(), combine(), pipe() helpers
+│   ├── app.ts        # Application container commands
+│   ├── registry.ts   # Registry commands (login, pull, push)
+│   ├── docker.ts     # General Docker commands
+│   └── server.ts     # Server-level commands
+├── commander/        # Orchestrates execution (like Kamal's lib/kamal/commander.rb)
+│   └── index.ts      # Commander class - factory for commands + execution
+├── config/           # Configuration parsing and validation
+├── ssh/              # SSH client and remote execution
+└── index.ts          # Entry point
 ```
+
+### Key Design Principles (from Kamal)
+
+1. **Commands are pure builders** - They return arrays like `['docker', 'run', '--name', name]` and never execute anything. Execution happens via the Commander/SSH layer.
+
+2. **Commander pattern** - The Commander class is a factory for command objects and orchestrates execution across multiple hosts.
+
+3. **Separation of concerns** - CLI handles user interaction, Commands build shell commands, Commander executes them.
 
 ## Tech Stack
 
