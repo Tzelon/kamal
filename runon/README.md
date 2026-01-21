@@ -7,7 +7,7 @@ Inspired by Kamal, built incrementally as a learning experiment.
 ## Status
 
 🚧 **Early Development** - Building phase 1:
-- [ ] Config file parsing (YAML)
+- [x] Config file parsing (YAML) ✅
 - [ ] SSH connection + command execution
 - [ ] Basic `exec` command
 

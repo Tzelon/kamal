@@ -2,6 +2,7 @@
 
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
+import { loadAndResolveConfig } from './config/index.ts';
 
 async function main() {
   await yargs(hideBin(process.argv))
@@ -40,8 +41,55 @@ async function main() {
           default: 'deploy.yml',
         });
     }, async (argv) => {
-      console.log('Loading config from:', argv.file);
-      // TODO: Implement config parsing
+      try {
+        const config = await loadAndResolveConfig(argv.file);
+
+        console.log('\n📋 Configuration loaded successfully!\n');
+        console.log('Service:', config.service);
+        console.log('Image:', config.image);
+        console.log('\nServers:');
+        for (const server of config.normalizedServers) {
+          if (server.role) {
+            console.log(`  - ${server.host} (${server.role})`);
+          } else {
+            console.log(`  - ${server.host}`);
+          }
+        }
+
+        console.log('\nSSH Config:');
+        console.log(`  User: ${config.ssh.user}`);
+        console.log(`  Port: ${config.ssh.port}`);
+
+        if (config.env) {
+          console.log('\nEnvironment Variables:');
+          for (const [key, value] of Object.entries(config.env)) {
+            console.log(`  ${key}: ${value}`);
+          }
+        }
+
+        if (config.registry) {
+          console.log('\nRegistry:');
+          if (config.registry.server) console.log(`  Server: ${config.registry.server}`);
+          if (config.registry.username) console.log(`  Username: ${config.registry.username}`);
+        }
+
+        if (config.builder) {
+          console.log('\nBuilder:');
+          if (config.builder.arch) console.log(`  Architecture: ${config.builder.arch}`);
+        }
+
+        if (config.deploy_timeout) {
+          console.log(`\nDeploy Timeout: ${config.deploy_timeout} minutes`);
+        }
+
+        console.log('');
+      } catch (error) {
+        if (error instanceof Error) {
+          console.error('❌ Error loading config:', error.message);
+          process.exit(1);
+        }
+        throw error;
+      }
     })
     .demandCommand(1, 'You need to specify a command')
     .help()

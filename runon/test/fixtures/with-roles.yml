@@ -1,0 +1,12 @@
+service: multi-role-app
+image: myorg/app
+servers:
+  web:
+    - 192.168.1.10
+    - 192.168.1.11
+  workers:
+    - 192.168.1.20
+    - 192.168.1.21
+ssh:
+  user: deploy
+  port: 2222
