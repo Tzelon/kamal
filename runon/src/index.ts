@@ -4,6 +4,7 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { loadAndResolveConfig } from './config/index.ts';
 import { createSSHClient, execWithConfig } from './ssh/index.ts';
+import { deploy, stop, status } from './deploy/index.ts';
 
 async function main() {
   await yargs(hideBin(process.argv))
@@ -210,6 +211,200 @@ async function main() {
       } catch (error) {
         if (error instanceof Error) {
           console.error('❌ Error loading config:', error.message);
+          process.exit(1);
+        }
+        throw error;
+      }
+    })
+    .command('deploy', 'Deploy the service to remote servers', (yargs) => {
+      return yargs
+        .option('config', {
+          alias: 'c',
+          describe: 'Config file path',
+          type: 'string',
+          default: 'deploy.yml',
+        })
+        .option('key', {
+          alias: 'i',
+          describe: 'SSH private key path',
+          type: 'string',
+        })
+        .option('role', {
+          describe: 'Only deploy to servers with this role',
+          type: 'string',
+        })
+        .option('skip-health-check', {
+          describe: 'Skip health check after deployment',
+          type: 'boolean',
+          default: false,
+        })
+        .option('health-timeout', {
+          describe: 'Health check timeout in seconds',
+          type: 'number',
+          default: 60,
+        });
+    }, async (argv) => {
+      try {
+        console.log(`\n🚀 Deploying from config: ${argv.config}\n`);
+
+        const config = await loadAndResolveConfig(argv.config);
+
+        console.log(`Service: ${config.service}`);
+        console.log(`Image: ${config.image}`);
+        console.log(`Servers: ${config.normalizedServers.length}`);
+        console.log('');
+
+        const result = await deploy(config, {
+          role: argv.role,
+          privateKeyPath: argv.key,
+          skipHealthCheck: argv.skipHealthCheck,
+          healthCheckTimeout: (argv.healthTimeout as number) * 1000,
+        });
+
+        for (const serverResult of result.results) {
+          const serverLabel = serverResult.server.role
+            ? `${serverResult.server.host} (${serverResult.server.role})`
+            : serverResult.server.host;
+
+          if (serverResult.success) {
+            console.log(`✅ ${serverLabel}: Deployed successfully`);
+            for (const step of serverResult.steps) {
+              console.log(`   - ${step.name}: ${step.success ? '✓' : '✗'}`);
+            }
+          } else {
+            console.log(`❌ ${serverLabel}: ${serverResult.error?.message}`);
+            for (const step of serverResult.steps) {
+              const mark = step.success ? '✓' : '✗';
+              console.log(`   - ${step.name}: ${mark}${step.error ? ` (${step.error})` : ''}`);
+            }
+          }
+        }
+
+        console.log(`\n⏱️  Total time: ${(result.totalDuration / 1000).toFixed(1)}s`);
+
+        if (!result.success) {
+          const failedCount = result.results.filter(r => !r.success).length;
+          console.log(`\n⚠️  ${failedCount} of ${result.results.length} deployments failed`);
+          process.exit(1);
+        } else {
+          console.log(`\n✨ All ${result.results.length} deployments successful`);
+        }
+      } catch (error) {
+        if (error instanceof Error) {
+          console.error('\n❌ Error:', error.message);
+          process.exit(1);
+        }
+        throw error;
+      }
+    })
+    .command('stop', 'Stop the service on remote servers', (yargs) => {
+      return yargs
+        .option('config', {
+          alias: 'c',
+          describe: 'Config file path',
+          type: 'string',
+          default: 'deploy.yml',
+        })
+        .option('key', {
+          alias: 'i',
+          describe: 'SSH private key path',
+          type: 'string',
+        })
+        .option('role', {
+          describe: 'Only stop on servers with this role',
+          type: 'string',
+        });
+    }, async (argv) => {
+      try {
+        console.log(`\n🛑 Stopping service from config: ${argv.config}\n`);
+
+        const config = await loadAndResolveConfig(argv.config);
+
+        const results = await stop(config, {
+          role: argv.role,
+          privateKeyPath: argv.key,
+        });
+
+        for (const result of results) {
+          const serverLabel = result.server.role
+            ? `${result.server.host} (${result.server.role})`
+            : result.server.host;
+
+          if (result.success) {
+            console.log(`✅ ${serverLabel}: Stopped`);
+          } else {
+            console.log(`❌ ${serverLabel}: ${result.error?.message || 'Failed to stop'}`);
+          }
+        }
+
+        const failedCount = results.filter(r => !r.success).length;
+        if (failedCount > 0) {
+          console.log(`\n⚠️  ${failedCount} of ${results.length} stops failed`);
+          process.exit(1);
+        } else {
+          console.log(`\n✨ Service stopped on all ${results.length} servers`);
+        }
+      } catch (error) {
+        if (error instanceof Error) {
+          console.error('\n❌ Error:', error.message);
+          process.exit(1);
+        }
+        throw error;
+      }
+    })
+    .command('status', 'Show status of containers on remote servers', (yargs) => {
+      return yargs
+        .option('config', {
+          alias: 'c',
+          describe: 'Config file path',
+          type: 'string',
+          default: 'deploy.yml',
+        })
+        .option('key', {
+          alias: 'i',
+          describe: 'SSH private key path',
+          type: 'string',
+        })
+        .option('role', {
+          describe: 'Only check servers with this role',
+          type: 'string',
+        });
+    }, async (argv) => {
+      try {
+        console.log(`\n📊 Checking status from config: ${argv.config}\n`);
+
+        const config = await loadAndResolveConfig(argv.config);
+
+        const results = await status(config, {
+          role: argv.role,
+          privateKeyPath: argv.key,
+        });
+
+        for (const result of results) {
+          const serverLabel = result.server.role
+            ? `${result.server.host} (${result.server.role})`
+            : result.server.host;
+
+          if (result.error) {
+            console.log(`❌ ${serverLabel}: ${result.error.message}`);
+            continue;
+          }
+
+          console.log(`📦 ${serverLabel}:`);
+          if (result.containers.length === 0) {
+            console.log('   No containers found');
+          } else {
+            for (const container of result.containers) {
+              console.log(`   - ${container.name}: ${container.status}`);
+              console.log(`     Image: ${container.image}`);
+            }
+          }
+        }
+
+        console.log('');
+      } catch (error) {
+        if (error instanceof Error) {
+          console.error('\n❌ Error:', error.message);
           process.exit(1);
         }
         throw error;
