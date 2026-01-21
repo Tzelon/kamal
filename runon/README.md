@@ -6,10 +6,10 @@ Inspired by Kamal, built incrementally as a learning experiment.
 
 ## Status
 
-🚧 **Early Development** - Building phase 1:
+🎉 **Phase 1 Complete!**
 - [x] Config file parsing (YAML) ✅
-- [ ] SSH connection + command execution
-- [ ] Basic `exec` command
+- [x] SSH connection + command execution ✅
+- [x] Basic `exec` command ✅
 
 ## Quick Start
 
@@ -30,8 +30,14 @@ bun test
 ## Usage
 
 ```bash
-# Execute command on remote host
-runon exec "ls -la" --host 192.168.1.10 --user deploy
+# Execute command on a single host
+runon exec "ls -la" --host 192.168.1.10 --user deploy --key ~/.ssh/id_rsa
+
+# Execute command using config file
+runon exec "docker ps" --config deploy.yml
+
+# Execute on specific role only
+runon exec "uptime" --config deploy.yml --role web
 
 # Show configuration
 runon config --file deploy.yml

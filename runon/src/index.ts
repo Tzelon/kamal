@@ -3,6 +3,7 @@
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { loadAndResolveConfig } from './config/index.ts';
+import { createSSHClient, execWithConfig } from './ssh/index.ts';
 
 async function main() {
   await yargs(hideBin(process.argv))
@@ -14,23 +15,146 @@ async function main() {
           describe: 'Command to execute',
           type: 'string',
         })
+        .option('config', {
+          alias: 'c',
+          describe: 'Config file path (use config-based execution)',
+          type: 'string',
+        })
         .option('host', {
           alias: 'h',
-          describe: 'Remote host',
+          describe: 'Remote host (for standalone execution)',
           type: 'string',
-          demandOption: true,
         })
         .option('user', {
           alias: 'u',
           describe: 'SSH user',
           type: 'string',
           default: 'root',
+        })
+        .option('port', {
+          alias: 'p',
+          describe: 'SSH port',
+          type: 'number',
+          default: 22,
+        })
+        .option('key', {
+          alias: 'i',
+          describe: 'SSH private key path',
+          type: 'string',
+        })
+        .option('password', {
+          describe: 'SSH password (not recommended, use keys)',
+          type: 'string',
+        })
+        .option('role', {
+          describe: 'Only execute on servers with this role (config mode only)',
+          type: 'string',
+        })
+        .check((argv) => {
+          if (!argv.config && !argv.host) {
+            throw new Error('Either --config or --host must be specified');
+          }
+          return true;
         });
     }, async (argv) => {
-      console.log('Executing command:', argv.command);
-      console.log('On host:', argv.host);
-      console.log('As user:', argv.user);
-      // TODO: Implement SSH execution
+      try {
+        const command = argv.command as string;
+
+        // Config-based execution
+        if (argv.config) {
+          console.log(`\n🚀 Executing on servers from config: ${argv.config}\n`);
+
+          const config = await loadAndResolveConfig(argv.config);
+          const results = await execWithConfig(config, command, {
+            role: argv.role,
+            privateKeyPath: argv.key,
+          });
+
+          for (const { server, result, error } of results) {
+            const serverLabel = server.role
+              ? `${server.host} (${server.role})`
+              : server.host;
+
+            if (error) {
+              console.log(`\n❌ ${serverLabel}: ${error.message}`);
+              continue;
+            }
+
+            console.log(`\n✅ ${serverLabel}:`);
+
+            if (result.stdout) {
+              console.log('Output:');
+              console.log(result.stdout.trim());
+            }
+
+            if (result.stderr) {
+              console.log('Errors:');
+              console.log(result.stderr.trim());
+            }
+
+            console.log(`Exit code: ${result.exitCode}`);
+          }
+
+          const failedCount = results.filter(r => r.error || r.result.exitCode !== 0).length;
+          if (failedCount > 0) {
+            console.log(`\n⚠️  ${failedCount} of ${results.length} executions failed`);
+            process.exit(1);
+          } else {
+            console.log(`\n✨ All ${results.length} executions successful`);
+          }
+        }
+        // Standalone execution
+        else if (argv.host) {
+          console.log(`\n🚀 Executing on ${argv.host}\n`);
+
+          // Load private key if specified
+          let privateKey: Buffer | undefined;
+          if (argv.key) {
+            const file = Bun.file(argv.key);
+            const exists = await file.exists();
+            if (!exists) {
+              throw new Error(`SSH key file not found: ${argv.key}`);
+            }
+            privateKey = Buffer.from(await file.text());
+          }
+
+          const client = createSSHClient({
+            host: argv.host,
+            port: argv.port,
+            username: argv.user,
+            password: argv.password,
+            privateKey,
+          });
+
+          await client.connect();
+          console.log('✅ Connected');
+
+          const result = await client.exec(command);
+          client.disconnect();
+
+          if (result.stdout) {
+            console.log('\nOutput:');
+            console.log(result.stdout.trim());
+          }
+
+          if (result.stderr) {
+            console.log('\nErrors:');
+            console.log(result.stderr.trim());
+          }
+
+          console.log(`\nExit code: ${result.exitCode}`);
+
+          if (result.exitCode !== 0) {
+            process.exit(result.exitCode);
+          }
+        }
+      } catch (error) {
+        if (error instanceof Error) {
+          console.error('\n❌ Error:', error.message);
+          process.exit(1);
+        }
+        throw error;
+      }
     })
     .command('config', 'Show configuration', (yargs) => {
       return yargs
