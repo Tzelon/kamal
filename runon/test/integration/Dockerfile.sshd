@@ -1,0 +1,19 @@
+# Simple SSH server for integration testing
+FROM alpine:3.19
+
+RUN apk add --no-cache openssh
+
+# Create test user
+RUN adduser -D -s /bin/sh testuser && \
+    echo "testuser:testpass" | chpasswd
+
+# Setup SSH host keys
+RUN ssh-keygen -A
+
+# Configure SSH to allow password auth
+RUN echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config && \
+    echo "PermitRootLogin no" >> /etc/ssh/sshd_config
+
+EXPOSE 22
+
+CMD ["/usr/sbin/sshd", "-D", "-e"]

@@ -19,6 +19,7 @@ export interface ExecutionResult {
 
 export interface CommanderOptions {
   privateKeyPath?: string;
+  password?: string;
   role?: string;
 }
 
@@ -28,11 +29,20 @@ export interface CommanderOptions {
 export class Commander {
   private config: ResolvedConfig;
   private privateKey?: Buffer;
+  private password?: string;
   private specificRole?: string;
 
   constructor(config: ResolvedConfig, options?: CommanderOptions) {
     this.config = config;
     this.specificRole = options?.role;
+    this.password = options?.password;
+  }
+
+  /**
+   * Set SSH password
+   */
+  setPassword(password: string): void {
+    this.password = password;
   }
 
   /**
@@ -111,6 +121,7 @@ export class Commander {
         port: this.config.ssh.port,
         username: this.config.ssh.user,
         privateKey: this.privateKey,
+        password: this.password,
       });
 
       await client.connect();

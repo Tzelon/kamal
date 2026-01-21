@@ -9,7 +9,12 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "build": "bun build src/index.ts --compile --outfile runon-bin",
-    "test": "bun test"
+    "test": "SKIP_INTEGRATION=true bun test",
+    "test:unit": "SKIP_INTEGRATION=true bun test",
+    "test:integration": "bun test test/integration/",
+    "test:integration:setup": "bash test/integration/setup.sh",
+    "test:integration:teardown": "cd test/integration && docker compose down",
+    "test:all": "bun test"
   },
   "dependencies": {
     "ssh2": "^1.16.0",
