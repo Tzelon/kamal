@@ -1,0 +1,32 @@
+{
+  "name": "runon",
+  "version": "0.1.0",
+  "description": "SSH-based deployment orchestration tool",
+  "type": "module",
+  "bin": {
+    "runon": "./bin/runon"
+  },
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "build": "bun build src/index.ts --compile --outfile runon-bin",
+    "test": "SKIP_INTEGRATION=true bun test",
+    "test:unit": "SKIP_INTEGRATION=true bun test",
+    "test:integration": "bun test test/integration/",
+    "test:integration:setup": "bash test/integration/setup.sh",
+    "test:integration:teardown": "cd test/integration && docker compose down",
+    "test:all": "bun test"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0",
+    "yaml": "^2.8.2",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/ssh2": "^1.15.1",
+    "@types/yargs": "^17.0.33"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

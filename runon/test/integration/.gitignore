@@ -1,0 +1,5 @@
+# Generated SSH keys for testing
+keys/
+
+# Docker compose state
+.docker/

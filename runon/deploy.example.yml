@@ -1,0 +1,60 @@
+# Example runon configuration file
+# Based on Kamal's structure but simplified for incremental development
+
+# Required: Service name
+service: my-app
+
+# Required: Docker image to deploy
+image: ghcr.io/myorg/my-app
+
+# Required: Servers to deploy to
+# Simple array notation:
+servers:
+  - 192.168.1.10
+  - 192.168.1.11
+
+# OR role-based configuration with array notation:
+# servers:
+#   web:
+#     - 192.168.1.10
+#     - 192.168.1.11
+#   workers:
+#     - 192.168.1.20
+#     - 192.168.1.21
+
+# OR role-based configuration with object notation:
+# servers:
+#   web:
+#     hosts:
+#       - 192.168.1.10
+#       - 192.168.1.11
+#   workers:
+#     hosts:
+#       - 192.168.1.20
+
+# Optional: SSH configuration (defaults shown)
+ssh:
+  user: deploy  # default: root
+  port: 22      # default: 22
+  # keys: []    # SSH key paths (optional)
+
+# Optional: Environment variables
+env:
+  DATABASE_URL: postgresql://db.example.com/myapp
+  REDIS_URL: redis://redis.example.com:6379
+  RAILS_ENV: production
+
+# Optional: Docker registry configuration
+registry:
+  server: ghcr.io
+  username: myorg
+  password: <%= ENV['REGISTRY_PASSWORD'] %>
+
+# Optional: Builder configuration
+builder:
+  arch: amd64
+  # context: .
+  # dockerfile: Dockerfile
+
+# Optional: Deploy timeout in minutes
+deploy_timeout: 10
